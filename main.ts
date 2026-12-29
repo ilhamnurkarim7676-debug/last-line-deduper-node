@@ -14,8 +14,16 @@ const outputName = inputName.replace(/\.in$/, ".out");
 // (no decoding, so a byte-order mark and every other byte stay exact),
 // and kept lines are written into the output buffer from its end, which
 // puts them back in forward order. A line ends at LF and nowhere else.
-let capacity = 1 << 15;
-while (capacity < input.length / 4 && capacity < 1 << 21) capacity <<= 1;
+// Size the table from the input length up front so most runs never grow:
+// at least 2^15 slots, doubling toward input.length / 4 but capped at
+// 2^21 slots; grow() below still doubles it whenever the load factor
+// passes 70%, which keeps probe chains short in the hot loop.
+const MIN_TABLE_CAPACITY = 1 << 15;
+const MAX_TABLE_CAPACITY = 1 << 21;
+let capacity = MIN_TABLE_CAPACITY;
+while (capacity < input.length / 4 && capacity < MAX_TABLE_CAPACITY) {
+  capacity <<= 1;
+}
 let starts = new Int32Array(capacity).fill(-1);
 let ends = new Int32Array(capacity);
 let hashes = new Uint32Array(capacity);
